@@ -1,0 +1,49 @@
+name: Статический анализ и тесты
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: python
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: corretto
+          java-version: '21'
+
+      - name: Установить зависимости и анализаторы
+        run: |
+          import subprocess
+          import sys
+
+          subprocess.check_call(
+              [sys.executable, "-m", "pip", "install", "-r", ".github/requirements-ci.txt"]
+          )
+
+      - name: Запустить проверки и собрать отчёт
+        run: |
+          from runpy import run_path
+
+          run_path(".github/static_analysis.py", run_name="__main__")
+
+      - name: Загрузить отчёт
+        if: ${{ always() && hashFiles('static-analysis.md') != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: static-analysis-report
+          path: static-analysis.md
+          if-no-files-found: error
